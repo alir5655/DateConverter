@@ -1,0 +1,221 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f7f9fc">
+    <meta name="description" content="تبدیل تاریخ بین تقویم شمسی، میلادی و قمری">
+
+    <title>تبدیل تاریخ | تقویم سه‌گانه</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Tahoma, Arial, sans-serif;
+            background: #f7f9fc;
+            color: #202938;
+            min-height: 100vh;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 7%;
+            background: #ffffff;
+            border-bottom: 1px solid #e8edf3;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .today {
+            color: #718096;
+            font-size: 13px;
+        }
+
+        main {
+            width: 90%;
+            max-width: 600px;
+            margin: 55px auto;
+        }
+
+        .intro {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .intro h1 {
+            font-size: 26px;
+            margin-bottom: 12px;
+        }
+
+        .intro p {
+            color: #718096;
+            line-height: 1.9;
+            font-size: 14px;
+        }
+
+        .card {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 16px;
+            border: 1px solid #e8edf3;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+        }
+
+        label {
+            display: block;
+            margin: 18px 0 10px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        select,
+        input[type="text"] {
+            width: 100%;
+            height: 50px;
+            padding: 0 14px;
+            border: 1px solid #dce3eb;
+            border-radius: 9px;
+            background: #ffffff;
+            font-size: 15px;
+            outline: none;
+        }
+
+        select:focus,
+        input[type="text"]:focus {
+            border-color: #4778dc;
+        }
+
+        input[type="text"] {
+            direction: ltr;
+            text-align: left;
+        }
+
+        button {
+            width: 100%;
+            height: 50px;
+            margin-top: 25px;
+            border: none;
+            border-radius: 9px;
+            background: #356bd6;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #2858b7;
+        }
+
+        .result {
+            display: none;
+            margin-top: 22px;
+            padding: 20px;
+            border-radius: 10px;
+            background: #f3f6fb;
+            line-height: 2.5;
+            font-size: 14px;
+            overflow-wrap: break-word;
+        }
+
+        footer {
+            text-align: center;
+            padding: 25px;
+            color: #8993a2;
+            font-size: 12px;
+        }
+
+        @media (max-width: 500px) {
+            header {
+                padding: 18px 5%;
+            }
+
+            .logo {
+                font-size: 17px;
+            }
+
+            main {
+                margin: 35px auto;
+            }
+
+            .intro h1 {
+                font-size: 22px;
+            }
+
+            .card {
+                padding: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">تقویم سه‌گانه</div>
+        <div class="today">مبدل تاریخ</div>
+    </header>
+
+    <main>
+
+        <section class="intro">
+            <h1>تبدیل تاریخ آسان و سریع</h1>
+
+            <p>
+                تاریخ موردنظر خود را انتخاب کنید و معادل آن را
+                در تقویم‌های دیگر مشاهده کنید.
+            </p>
+        </section>
+
+        <section class="card">
+
+            <label for="calendar">تقویم مبدأ</label>
+
+            <select id="calendar">
+                <option value="gregorian">میلادی</option>
+                <option value="jalali">شمسی</option>
+                <option value="islamic-umalqura">قمری</option>
+            </select>
+
+            <label for="date">تاریخ موردنظر</label>
+
+            <input
+                type="text"
+                id="date"
+                placeholder="مثلاً 2026/12/19"
+                inputmode="numeric"
+                dir="ltr"
+                autocomplete="off"
+            >
+
+            <button id="convertBtn">
+                تبدیل تاریخ
+            </button>
+
+            <div class="result" id="result">
+                نتیجه تبدیل اینجا نمایش داده می‌شود.
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        تقویم سه‌گانه | ابزار تبدیل تاریخ
+    </footer>
+
+    <script src="converter.js?v=2"></script>
+
+</body>
+</html>
+
