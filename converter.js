@@ -4,7 +4,6 @@ const calendarSelect = document.getElementById("calendar");
 const convertBtn = document.getElementById("convertBtn");
 const result = document.getElementById("result");
 
-// نام ماه‌های قمری
 const islamicMonths = [
     "محرم",
     "صفر",
@@ -20,9 +19,8 @@ const islamicMonths = [
     "ذی‌الحجه"
 ];
 
-// جدول رسمی قمری ایران برای سال ۱۴۰۵
-// تاریخ هر ردیف، شروع ماه قمری است.
-const iranianIslamicStarts = [
+// داده‌های رسمی تقویم ایران در سال ۱۴۰۵
+const officialStarts = [
     { date: "2026-03-21", year: 1447, month: 10 },
     { date: "2026-04-19", year: 1447, month: 11 },
     { date: "2026-05-18", year: 1447, month: 12 },
@@ -38,10 +36,11 @@ const iranianIslamicStarts = [
     { date: "2027-03-10", year: 1448, month: 10 }
 ];
 
-const iranianIslamicData = iranianIslamicStarts.map(item => ({
-    ...item,
-    timestamp: Date.parse(item.date + "T00:00:00Z")
-}));
+const DAY = 86400000;
+
+function utcTimestamp(date) {
+    return Date.parse(date + "T00:00:00Z");
+}
 
 function toLatinDigits(value) {
     return value
@@ -68,7 +67,7 @@ calendarSelect.addEventListener("change", () => {
 
 updateDatePlaceholder();
 
-// تبدیل تاریخ به اجزای تقویم انتخابی
+// تبدیل تاریخ به اجزای تقویم میلادی یا شمسی
 function getCalendarDate(date, calendar) {
     const locale = calendar === "jalali"
         ? "en-US-u-ca-persian-nu-latn"
@@ -97,14 +96,14 @@ function getCalendarDate(date, calendar) {
     };
 }
 
-// پیدا کردن تاریخ میلادی از تاریخ شمسی
+// تبدیل تاریخ شمسی به میلادی
 function findGregorianDate(target, calendar) {
     const approximate = target.year + 621;
 
     const start = Date.UTC(approximate - 2, 0, 1);
     const end = Date.UTC(approximate + 2, 11, 31);
 
-    for (let time = start; time <= end; time += 86400000) {
+    for (let time = start; time <= end; time += DAY) {
         const date = new Date(time);
         const converted = getCalendarDate(date, calendar);
 
@@ -120,7 +119,163 @@ function findGregorianDate(target, calendar) {
     return null;
 }
 
-// دریافت تاریخ قمری رسمی ایران از تاریخ میلادی
+// داده‌های قمری
+let islamicData = [];
+let dataLoaded = false;
+let dataLoading = null;
+let dataLoadError = false;
+
+// خواندن فایل قمری
+async function loadIslamicData() {
+    if (dataLoaded) return;
+    if (dataLoading) return dataLoading;
+
+    dataLoading = (async () => {
+        try {
+            const response = await fetch("qamari.txt?v=1", {
+                cache: "no-store"
+            });
+
+            if (!response.ok) {
+                throw new Error("qamari.txt not found");
+            }
+
+            const content = await response.text();
+            const historical = [];
+
+            content.split(/\r?\n/).forEach(line => {
+                const match = line.match(
+                    /^\s*(\d+)\/(\d+)\s+(\d{4}-\d{2}-\d{2})/
+                );
+
+                if (!match) return;
+
+                const year = Number(match[1]);
+                const month = Number(match[2]);
+                const date = match[3];
+
+                if (
+                    year < 1 ||
+                    month < 1 ||
+                    month > 12 ||
+                    !Number.isFinite(utcTimestamp(date))
+                ) {
+                    return;
+                }
+
+                historical.push({
+                    date,
+                    year,
+                    month,
+                    status: "historical",
+                    timestamp: utcTimestamp(date)
+                });
+            });
+
+            // ابتدا داده‌های تاریخی
+            const records = new Map();
+
+            historical.forEach(item => {
+                records.set(
+                    item.year + "/" + item.month,
+                    item
+                );
+            });
+
+            // سپس داده‌های رسمی ایران؛ این داده‌ها اولویت دارند
+            officialStarts.forEach(item => {
+                records.set(
+                    item.year + "/" + item.month,
+                    {
+                        ...item,
+                        status: "official",
+                        timestamp: utcTimestamp(item.date)
+                    }
+                );
+            });
+
+            islamicData = Array.from(records.values())
+                .sort((a, b) => a.timestamp - b.timestamp);
+
+            // ساخت داده‌های تخمینی بعد از آخرین ماه رسمی
+            const lastOfficial = [...islamicData]
+                .reverse()
+                .find(item => item.status === "official");
+
+            if (!lastOfficial) {
+                throw new Error("Official calendar data missing");
+            }
+
+            let year = lastOfficial.year;
+            let month = lastOfficial.month;
+            let timestamp = lastOfficial.timestamp;
+
+            // ادامه محاسباتی تقویم قمری تا ۱۰۰ سال آینده
+            while (year < lastOfficial.year + 100) {
+                const leapYears = [
+                    2, 5, 7, 10, 13,
+                    16, 18, 21, 24, 26, 29
+                ];
+
+                const isLeapYear =
+                    leapYears.includes(((year - 1) % 30) + 1);
+
+                let monthLength = month % 2 === 1 ? 30 : 29;
+
+                if (month === 12 && isLeapYear) {
+                    monthLength = 30;
+                }
+
+                timestamp += monthLength * DAY;
+
+                month++;
+
+                if (month > 12) {
+                    month = 1;
+                    year++;
+                }
+
+                const date = new Date(timestamp)
+                    .toISOString()
+                    .slice(0, 10);
+
+                const key = year + "/" + month;
+
+                if (!records.has(key)) {
+                    records.set(key, {
+                        date,
+                        year,
+                        month,
+                        status: "estimated",
+                        timestamp
+                    });
+                }
+            }
+
+            islamicData = Array.from(records.values())
+                .sort((a, b) => a.timestamp - b.timestamp);
+
+            dataLoaded = true;
+
+        } catch (error) {
+            console.error(error);
+            dataLoadError = true;
+            throw error;
+        }
+    })();
+
+    return dataLoading;
+}
+
+// پیدا کردن رکورد ماه قمری
+function findIslamicMonth(year, month) {
+    return islamicData.findIndex(item =>
+        item.year === year &&
+        item.month === month
+    );
+}
+
+// تبدیل میلادی به قمری ایران
 function getIranianIslamicDate(date) {
     const time = Date.UTC(
         date.getUTCFullYear(),
@@ -128,53 +283,73 @@ function getIranianIslamicDate(date) {
         date.getUTCDate()
     );
 
-    for (let i = iranianIslamicData.length - 1; i >= 0; i--) {
-        const current = iranianIslamicData[i];
+    let left = 0;
+    let right = islamicData.length - 1;
+    let found = -1;
 
-        if (time >= current.timestamp) {
-            const day = Math.floor(
-                (time - current.timestamp) / 86400000
-            ) + 1;
+    while (left <= right) {
+        const middle = Math.floor((left + right) / 2);
 
-            return {
-                year: current.year,
-                month: current.month,
-                day: day
-            };
+        if (islamicData[middle].timestamp <= time) {
+            found = middle;
+            left = middle + 1;
+        } else {
+            right = middle - 1;
         }
     }
 
-    return null;
-}
+    if (found === -1) return null;
 
-// تبدیل تاریخ قمری ایران به میلادی
-function findIranianIslamicGregorianDate(target) {
-    const index = iranianIslamicData.findIndex(item =>
-        item.year === target.year &&
-        item.month === target.month
-    );
+    const current = islamicData[found];
+    const next = islamicData[found + 1];
 
-    if (index === -1) {
+    if (!next || time >= next.timestamp) {
         return null;
     }
 
-    const current = iranianIslamicData[index];
-    const next = iranianIslamicData[index + 1];
+    const day = Math.floor(
+        (time - current.timestamp) / DAY
+    ) + 1;
 
-    const monthLength = next
-        ? (next.timestamp - current.timestamp) / 86400000
-        : 11;
+    return {
+        year: current.year,
+        month: current.month,
+        day,
+        status: current.status
+    };
+}
+
+// تبدیل قمری ایران به میلادی
+function findIranianIslamicGregorianDate(target) {
+    const index = findIslamicMonth(
+        target.year,
+        target.month
+    );
+
+    if (index === -1) return null;
+
+    const current = islamicData[index];
+    const next = islamicData[index + 1];
+
+    if (!next) return null;
+
+    const monthLength =
+        (next.timestamp - current.timestamp) / DAY;
 
     if (
+        !Number.isInteger(monthLength) ||
         target.day < 1 ||
         target.day > monthLength
     ) {
         return null;
     }
 
-    return new Date(
-        current.timestamp + (target.day - 1) * 86400000
-    );
+    return {
+        date: new Date(
+            current.timestamp + (target.day - 1) * DAY
+        ),
+        status: current.status
+    };
 }
 
 // نمایش تاریخ میلادی و شمسی
@@ -192,7 +367,24 @@ function formatDate(date, calendar) {
     }).format(date);
 }
 
-// نمایش تاریخ قمری ایران
+// توضیح اعتبار داده قمری
+function getStatusText(status) {
+    if (status === "official") {
+        return "رسمی ایران";
+    }
+
+    if (status === "historical") {
+        return "داده تاریخی";
+    }
+
+    if (status === "estimated") {
+        return "تخمینی";
+    }
+
+    return "";
+}
+
+// نمایش تاریخ قمری
 function formatIranianIslamicDate(date) {
     const weekday = new Intl.DateTimeFormat("fa-IR", {
         weekday: "long",
@@ -201,21 +393,30 @@ function formatIranianIslamicDate(date) {
 
     const islamic = getIranianIslamicDate(date);
 
-    if (!islamic) {
-        return null;
-    }
+    if (!islamic) return null;
 
-    return (
-        weekday + " " +
-        islamic.day + " " +
-        islamicMonths[islamic.month - 1] + " " +
-        islamic.year
-    );
+    return {
+        text:
+            weekday + " " +
+            islamic.day + " " +
+            islamicMonths[islamic.month - 1] + " " +
+            islamic.year,
+        status: islamic.status
+    };
 }
 
-// دکمه تبدیل تاریخ
-convertBtn.addEventListener("click", () => {
+// دکمه تبدیل
+convertBtn.addEventListener("click", async () => {
     result.style.display = "block";
+    result.textContent = "در حال بررسی تاریخ...";
+
+    try {
+        await loadIslamicData();
+    } catch (error) {
+        result.textContent =
+            "فایل داده‌های قمری بارگذاری نشد. فایل qamari.txt باید کنار converter.js باشد.";
+        return;
+    }
 
     const selectedCalendar = calendarSelect.value;
     const rawDate = toLatinDigits(dateInput.value.trim());
@@ -239,6 +440,7 @@ convertBtn.addEventListener("click", () => {
     }
 
     let gregorianDate;
+    let inputStatus = null;
 
     // ورودی میلادی
     if (selectedCalendar === "gregorian") {
@@ -262,29 +464,44 @@ convertBtn.addEventListener("click", () => {
             { year, month, day },
             "jalali"
         );
+
+        if (!gregorianDate) {
+            result.textContent = "تاریخ شمسی معتبر نیست.";
+            return;
+        }
     }
 
-    // ورودی قمری رسمی ایران
+    // ورودی قمری
     else {
-        gregorianDate = findIranianIslamicGregorianDate(
+        const converted = findIranianIslamicGregorianDate(
             { year, month, day }
         );
-    }
 
-    if (!gregorianDate) {
-        result.textContent =
-            "تاریخ معتبر نیست یا در محدوده جدول رسمی قمری ۱۴۰۵ قرار ندارد.";
-        return;
+        if (!converted) {
+            result.textContent =
+                "این تاریخ قمری معتبر نیست یا در محدوده داده‌های موجود قرار ندارد.";
+            return;
+        }
+
+        gregorianDate = converted.date;
+        inputStatus = converted.status;
     }
 
     const islamicDate =
         formatIranianIslamicDate(gregorianDate);
 
-    if (!islamicDate) {
-        result.textContent =
-            "جدول رسمی قمری فعلاً فقط بازه سال ۱۴۰۵ را پوشش می‌دهد.";
-        return;
-    }
+    const islamicText = islamicDate
+        ? islamicDate.text
+        : "داده قمری برای این تاریخ موجود نیست";
+
+    const islamicStatus = islamicDate
+        ? getStatusText(islamicDate.status)
+        : "";
+
+    const inputStatusText = inputStatus
+        ? "اعتبار تاریخ ورودی قمری: " +
+          getStatusText(inputStatus)
+        : "";
 
     result.innerHTML =
         "<strong>میلادی:</strong> " +
@@ -294,6 +511,14 @@ convertBtn.addEventListener("click", () => {
         formatDate(gregorianDate, "jalali") +
 
         "<br><strong>قمری ایران:</strong> " +
-        islamicDate;
+        islamicText +
+
+        (islamicStatus
+            ? " <small>(" + islamicStatus + ")</small>"
+            : "") +
+
+        (inputStatusText
+            ? "<br><small>" + inputStatusText + "</small>"
+            : "");
 });
 
